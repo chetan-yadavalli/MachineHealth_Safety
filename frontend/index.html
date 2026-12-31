@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f5f1">
+  <title>Machine Health &amp; Safety Node</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f3f5f1;
+      --ink: #19241f;
+      --muted: #68746d;
+      --line: #dce2dc;
+      --panel: #ffffff;
+      --green: #196c4a;
+      --green-pale: #e4f1e9;
+      --amber: #a15c0a;
+      --amber-pale: #fff0d7;
+      --red: #ae3b34;
+      --red-pale: #fae6e3;
+      --mono: "IBM Plex Mono", "Cascadia Code", monospace;
+      --sans: "IBM Plex Sans", "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: var(--sans);
+      background-color: var(--paper);
+      background-image: linear-gradient(rgba(25, 108, 74, .035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(25, 108, 74, .035) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+    .shell { max-width: 1240px; margin: 0 auto; padding: 28px 32px 40px; }
+    header {
+      display: flex; align-items: center; justify-content: space-between; gap: 24px;
+      padding: 0 0 22px; border-bottom: 1px solid var(--line);
+    }
+    .brand { display: flex; gap: 14px; align-items: center; }
+    .mark {
+      width: 42px; height: 42px; display: grid; place-items: center;
+      color: #fff; background: var(--green); border-radius: 4px;
+      font: 700 17px var(--mono);
+    }
+    h1 { margin: 0; font-size: 19px; line-height: 1.25; font-weight: 650; }
+    .eyebrow { margin: 4px 0 0; color: var(--muted); font: 11px var(--mono); text-transform: uppercase; }
+    .connection {
+      display: flex; align-items: center; gap: 9px; padding: 9px 12px;
+      border: 1px solid var(--line); background: var(--panel); border-radius: 4px;
+      font: 11px var(--mono); text-transform: uppercase;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #929c95; }
+    .connection.online .dot { background: #268658; box-shadow: 0 0 0 3px #26865820; }
+    .connection.simulated { color: var(--amber); border-color: #e6c98f; background: #fff9ed; }
+    .connection.simulated .dot { background: #c27a13; }
+    main { padding-top: 24px; }
+    .section-label {
+      margin: 0 0 12px; color: var(--muted); font: 11px var(--mono);
+      letter-spacing: 0; text-transform: uppercase;
+    }
+    .status-panel {
+      display: flex; align-items: center; justify-content: space-between; gap: 24px;
+      min-height: 116px; padding: 22px 26px; color: #f5f8f5; background: #1c2c24;
+      border-radius: 5px; animation: rise .45s ease-out both;
+    }
+    .status-panel[data-state="WARNING"] { background: #563b1e; }
+    .status-panel[data-state="LOCKED"] { background: #572b28; }
+    .status-panel[data-state="OFFLINE"] { background: #414943; }
+    .status-caption { color: #bdc9c0; font: 11px var(--mono); text-transform: uppercase; }
+    .status-word { margin: 5px 0 0; font-size: 34px; line-height: 1; font-weight: 650; }
+    .state-detail { max-width: 400px; color: #d4ded7; font-size: 13px; line-height: 1.5; text-align: right; }
+    .metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 16px 0; }
+    .metric, .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 5px; }
+    .metric { padding: 17px 20px 18px; animation: rise .5s ease-out both; }
+    .metric:nth-child(2) { animation-delay: .06s; }
+    .metric-top { display: flex; justify-content: space-between; color: var(--muted); font: 11px var(--mono); text-transform: uppercase; }
+    .metric-value { margin: 12px 0 0; font: 500 29px var(--mono); letter-spacing: 0; }
+    .metric-value span { color: var(--muted); font: 12px var(--sans); }
+    .content-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(270px, .9fr); gap: 14px; }
+    .panel { padding: 19px 20px; animation: rise .55s ease-out both; }
+    .panel-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    .panel h2 { margin: 0; font-size: 14px; font-weight: 650; }
+    .panel-note { color: var(--muted); font: 10px var(--mono); }
+    .chart-wrap { position: relative; height: 208px; margin-top: 12px; }
+    canvas { width: 100%; height: 100%; display: block; }
+    .chart-legend { display: flex; gap: 18px; margin-top: 9px; color: var(--muted); font: 10px var(--mono); }
+    .legend-dot { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--green); }
+    .legend-dot.limit { background: #d28a2c; }
+    .actions { display: grid; gap: 10px; margin-top: 17px; }
+    button {
+      min-height: 42px; padding: 0 14px; color: var(--ink); background: #fff;
+      border: 1px solid #bdc8c0; border-radius: 4px; font: 600 12px var(--sans);
+      cursor: pointer; text-align: left; transition: background .15s, border-color .15s;
+    }
+    button:hover:not(:disabled) { border-color: var(--green); background: #f1f8f3; }
+    button.primary { color: white; background: var(--green); border-color: var(--green); }
+    button.primary:hover:not(:disabled) { background: #125a3c; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .command-feedback { min-height: 34px; margin: 12px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .limits { display: grid; grid-template-columns: 1fr auto; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+    .limit-label { color: var(--muted); font-size: 11px; }
+    .limit-value { font: 11px var(--mono); text-align: right; }
+    footer { display: flex; justify-content: space-between; gap: 20px; margin-top: 18px; color: var(--muted); font: 10px var(--mono); }
+    @keyframes rise { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+    @media (max-width: 760px) {
+      .shell { padding: 18px 16px 28px; }
+      .content-grid { grid-template-columns: 1fr; }
+      .status-panel { align-items: flex-start; flex-direction: column; gap: 13px; }
+      .state-detail { text-align: left; }
+      footer { flex-direction: column; gap: 5px; }
+    }
+    @media (max-width: 460px) {
+      header { align-items: flex-start; flex-direction: column; gap: 14px; }
+      .metrics { gap: 9px; }
+      .metric { padding: 14px; }
+      .metric-value { font-size: 23px; }
+      .panel { padding: 16px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="brand">
+        <div class="mark" aria-hidden="true">MH</div>
+        <div>
+          <h1>Machine Health &amp; Safety Node</h1>
+          <p class="eyebrow">Edge diagnostic console / ECE prototype</p>
+        </div>
+      </div>
+      <div id="connection" class="connection" role="status" aria-live="polite">
+        <span class="dot" aria-hidden="true"></span><span id="connection-text">Connecting</span>
+      </div>
+    </header>
+
+    <main>
+      <p class="section-label">01 / Interlock state</p>
+      <section id="status-panel" class="status-panel" data-state="OFFLINE" aria-live="polite">
+        <div>
+          <div class="status-caption">Embedded safety FSM</div>
+          <div id="state" class="status-word">OFFLINE</div>
+        </div>
+        <div id="state-detail" class="state-detail">Waiting for a telemetry connection.</div>
+      </section>
+
+      <section class="metrics" aria-label="Live sensor readings">
+        <article class="metric">
+          <div class="metric-top"><span>Vibration index</span><span>MPU-6050 / IMU</span></div>
+          <p class="metric-value"><span id="shake">--</span> <span>m/s²</span></p>
+        </article>
+        <article class="metric">
+          <div class="metric-top"><span>Proximity distance</span><span>HC-SR04 / sonar</span></div>
+          <p class="metric-value"><span id="distance">--</span> <span>cm</span></p>
+        </article>
+      </section>
+
+      <div class="content-grid">
+        <section class="panel" aria-labelledby="chart-title">
+          <div class="panel-heading">
+            <h2 id="chart-title">Vibration history</h2>
+            <span class="panel-note">LAST 50 SAMPLES</span>
+          </div>
+          <div class="chart-wrap"><canvas id="chart" aria-label="Recent vibration readings chart"></canvas></div>
+          <div class="chart-legend"><span><i class="legend-dot"></i>Live vibration</span><span><i class="legend-dot limit"></i>Warning threshold 2.5</span></div>
+        </section>
+
+        <section class="panel" aria-labelledby="controls-title">
+          <div class="panel-heading">
+            <h2 id="controls-title">Operator controls</h2>
+            <span class="panel-note">COMMANDS</span>
+          </div>
+          <div class="actions">
+            <button id="reset" class="primary" type="button" disabled>Reset safety interlock</button>
+            <button id="test-servo" type="button" disabled>Test actuator · 180°</button>
+          </div>
+          <p id="feedback" class="command-feedback" role="status" aria-live="polite">Controls available when the node is connected.</p>
+          <div class="limits">
+            <span class="limit-label">Warning trigger</span><span class="limit-value">&gt; 2.5 m/s² / &lt; 25 cm</span>
+            <span class="limit-label">Lock trigger</span><span class="limit-value">&gt; 6.0 m/s² / &lt; 10 cm</span>
+            <span class="limit-label">Lock release</span><span class="limit-value">Operator reset</span>
+          </div>
+        </section>
+      </div>
+    </main>
+    <footer><span id="transport">TRANSPORT / NO LINK</span><span>LOCAL FSM · 10 HZ TELEMETRY</span></footer>
+  </div>
+
+  <script>
+    const history = [];
+    const canvas = document.getElementById("chart");
+    const context = canvas.getContext("2d");
+    let latest = null;
+    let socket;
+
+    function drawChart() {
+      const bounds = canvas.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) return;
+      const ratio = window.devicePixelRatio || 1;
+      canvas.width = Math.round(bounds.width * ratio);
+      canvas.height = Math.round(bounds.height * ratio);
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      const width = bounds.width;
+      const height = bounds.height;
+      const left = 32;
+      const right = width - 8;
+      const top = 12;
+      const bottom = height - 24;
+      const graphHeight = bottom - top;
+      const maxValue = 8;
+
+      context.clearRect(0, 0, width, height);
+      context.font = '10px "IBM Plex Mono", monospace';
+      context.textAlign = "right";
+      [0, 2, 4, 6, 8].forEach((value) => {
+        const y = bottom - (value / maxValue) * graphHeight;
+        context.strokeStyle = value === 0 ? "#dce2dc" : "#edf0ed";
+        context.beginPath();
+        context.moveTo(left, y);
+        context.lineTo(right, y);
+        context.stroke();
+        context.fillStyle = "#87928a";
+        context.fillText(String(value), left - 8, y + 3);
+      });
+
+      const thresholdY = bottom - (2.5 / maxValue) * graphHeight;
+      context.setLineDash([4, 4]);
+      context.strokeStyle = "#d28a2c";
+      context.beginPath();
+      context.moveTo(left, thresholdY);
+      context.lineTo(right, thresholdY);
+      context.stroke();
+      context.setLineDash([]);
+
+      if (history.length < 2) return;
+      context.strokeStyle = "#196c4a";
+      context.lineWidth = 2;
+      context.beginPath();
+      history.forEach((value, index) => {
+        const x = left + (index / 49) * (right - left);
+        const y = bottom - (Math.min(value, maxValue) / maxValue) * graphHeight;
+        if (index === 0) context.moveTo(x, y);
+        else context.lineTo(x, y);
+      });
+      context.stroke();
+      context.lineWidth = 1;
+    }
+
+    function updateDashboard(data) {
+      latest = data;
+      const state = data.state || "OFFLINE";
+      document.getElementById("state").textContent = state;
+      document.getElementById("status-panel").dataset.state = state;
+      document.getElementById("shake").textContent = Number.isFinite(data.shake) ? data.shake.toFixed(2) : "--";
+      document.getElementById("distance").textContent = Number.isFinite(data.dist_cm) ? data.dist_cm.toFixed(1) : "--";
+      document.getElementById("state-detail").textContent = {
+        NORMAL: "Readings are within the operating thresholds.",
+        WARNING: "A sensor crossed its warning threshold. Monitor the work area.",
+        LOCKED: "Safety interlock engaged. The lock remains latched until reset.",
+        OFFLINE: "No serial telemetry. Check the board, cable, and configured port."
+      }[state] || "Waiting for a telemetry connection.";
+
+      const connected = Boolean(data.connected);
+      const connection = document.getElementById("connection");
+      connection.classList.toggle("online", connected && data.transport !== "SIMULATION");
+      connection.classList.toggle("simulated", data.transport === "SIMULATION");
+      document.getElementById("connection-text").textContent = data.transport === "SIMULATION"
+        ? "Simulation" : connected ? "USB connected" : "Offline";
+      document.getElementById("transport").textContent = `TRANSPORT / ${data.transport || "NO LINK"}`;
+      document.getElementById("reset").disabled = !connected || state !== "LOCKED";
+      document.getElementById("test-servo").disabled = !connected || state === "LOCKED";
+      if (Number.isFinite(data.shake)) {
+        history.push(data.shake);
+        if (history.length > 50) history.shift();
+        drawChart();
+      }
+    }
+
+    async function sendCommand(command) {
+      const feedback = document.getElementById("feedback");
+      feedback.textContent = "Sending command…";
+      try {
+        const response = await fetch(`/command/${encodeURIComponent(command)}`, { method: "POST" });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.detail || "Command failed");
+        feedback.textContent = `${command} sent to the node.`;
+      } catch (error) {
+        feedback.textContent = error.message;
+      }
+    }
+
+    function connect() {
+      const protocol = location.protocol === "https:" ? "wss:" : "ws:";
+      socket = new WebSocket(`${protocol}//${location.host}/ws`);
+      socket.onmessage = (event) => {
+        try { updateDashboard(JSON.parse(event.data)); } catch { /* Ignore malformed frames. */ }
+      };
+      socket.onclose = () => {
+        updateDashboard({ state: "OFFLINE", connected: false, transport: "NO LINK" });
+        window.setTimeout(connect, 1500);
+      };
+    }
+
+    document.getElementById("reset").addEventListener("click", () => sendCommand("RESET"));
+    document.getElementById("test-servo").addEventListener("click", () => sendCommand("SERVO:180"));
+    window.addEventListener("resize", drawChart);
+    connect();
+  </script>
+</body>
+</html>
