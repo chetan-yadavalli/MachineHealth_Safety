@@ -66,7 +66,7 @@
       border-radius: 5px; animation: rise .45s ease-out both;
     }
     .status-panel[data-state="WARNING"] { background: #563b1e; }
-    .status-panel[data-state="LOCKED"] { background: #572b28; }
+    .status-panel[data-state="LOCKED"] { background: #b91c1c; }
     .status-panel[data-state="OFFLINE"] { background: #414943; }
     .status-caption { color: #bdc9c0; font: 11px var(--mono); text-transform: uppercase; }
     .status-word { margin: 5px 0 0; font-size: 34px; line-height: 1; font-weight: 650; }
@@ -182,7 +182,7 @@
           <div class="limits">
             <span class="limit-label">Warning trigger</span><span class="limit-value">&gt; 2.5 m/s² / &lt; 25 cm</span>
             <span class="limit-label">Lock trigger</span><span class="limit-value">&gt; 6.0 m/s² / &lt; 10 cm</span>
-            <span class="limit-label">Lock release</span><span class="limit-value">Operator reset</span>
+            <span class="limit-label">Lock release</span><span class="limit-value">Timed safe readings</span>
           </div>
         </section>
       </div>
@@ -260,7 +260,7 @@
       document.getElementById("state-detail").textContent = {
         NORMAL: "Readings are within the operating thresholds.",
         WARNING: "A sensor crossed its warning threshold. Monitor the work area.",
-        LOCKED: "Safety interlock engaged. The lock remains latched until reset.",
+        LOCKED: "Safety interlock engaged. It releases after both readings stay safe for the configured duration, or on reset.",
         OFFLINE: "No serial telemetry. Check the board, cable, and configured port."
       }[state] || "Waiting for a telemetry connection.";
 
